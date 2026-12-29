@@ -21,6 +21,7 @@ def print_args(args):
     if args.task_name == 'imputation':
         print("\033[1m" + "Imputation Task" + "\033[0m")
         print(f'  {"Mask Rate:":<20}{args.mask_rate:<20}')
+        print(f'  {"Imputation Split:":<20}{getattr(args, "imputation_split", "legacy"):<20}')
         print()
 
     if args.task_name == 'anomaly_detection':

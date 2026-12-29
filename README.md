@@ -203,6 +203,12 @@ python -u run.py --task_name classification --is_training 1 --root_path ./datase
 ```
 
 
+#### Imputation splits
+
+By default, `--imputation_split legacy` gives validation and test windows `seq_len` rows of history from the previous split. Imputation can mask and score those rows. To keep each window within its own split, add `--imputation_split strict` to the imputation command above for both training and testing.
+
+Strict mode supports ETTh1/2, ETTm1/2 and `custom`. It requires `--pred_len 0`, unique timestamps in increasing order, and at least `seq_len` rows per split. For ETTh1 with `--seq_len 96`, each evaluation split keeps all 2,880 timestamps and yields 2,785 windows instead of 2,881. Strict runs use a `_strict` suffix for checkpoints and results. Forecasting keeps its history.
+
 ### Train and Evaluate
 
 We provide the experiment scripts for all benchmarks under the folder `./scripts/`. You can reproduce the experiment results as the following examples:

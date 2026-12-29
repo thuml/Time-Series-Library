@@ -18,6 +18,33 @@ warnings.filterwarnings('ignore')
 
 HUGGINGFACE_REPO = "thuml/Time-Series-Library"
 
+
+def _split_starts(dataset, ends, dates):
+    """Include the previous split's history unless imputation requires disjoint windows."""
+    args = dataset.args
+    mode = getattr(args, 'imputation_split', 'legacy')
+    if getattr(args, 'task_name', None) != 'imputation' or mode == 'legacy':
+        return [0] + [end - dataset.seq_len for end in ends[:-1]]
+
+    if mode != 'strict':
+        raise ValueError(f"Unknown imputation_split: {mode!r}. Expected 'legacy' or 'strict'.")
+    if dataset.seq_len <= 0 or dataset.pred_len != 0:
+        raise ValueError("Strict imputation requires seq_len > 0 and pred_len=0.")
+
+    starts = [0] + ends[:-1]
+    i = dataset.set_type
+    length = max(0, min(ends[i], len(dates)) - starts[i])
+    if length < dataset.seq_len:
+        split = ('train', 'val', 'test')[i]
+        raise ValueError(f"Strict imputation split '{split}' has {length} rows, "
+                         f"but seq_len={dataset.seq_len}.")
+
+    timestamps = pd.to_datetime(dates.iloc[:ends[-1]])
+    if not timestamps.is_monotonic_increasing or not timestamps.is_unique:
+        raise ValueError("Strict imputation requires unique, increasing timestamps.")
+    return starts
+
+
 class Dataset_ETT_hour(Dataset):
     def __init__(self, args, root_path, flag='train', size=None,
                  features='S', data_path='ETTh1.csv',
@@ -60,8 +87,8 @@ class Dataset_ETT_hour(Dataset):
             ds = load_dataset(HUGGINGFACE_REPO, name=cfg_name)
             df_raw = ds["train"].to_pandas()
             
-        border1s = [0, 12 * 30 * 24 - self.seq_len, 12 * 30 * 24 + 4 * 30 * 24 - self.seq_len]
         border2s = [12 * 30 * 24, 12 * 30 * 24 + 4 * 30 * 24, 12 * 30 * 24 + 8 * 30 * 24]
+        border1s = _split_starts(self, border2s, df_raw['date'])
         border1 = border1s[self.set_type]
         border2 = border2s[self.set_type]
 
@@ -160,8 +187,8 @@ class Dataset_ETT_minute(Dataset):
             ds = load_dataset(HUGGINGFACE_REPO, name=cfg_name)
             df_raw = ds["train"].to_pandas()
 
-        border1s = [0, 12 * 30 * 24 * 4 - self.seq_len, 12 * 30 * 24 * 4 + 4 * 30 * 24 * 4 - self.seq_len]
         border2s = [12 * 30 * 24 * 4, 12 * 30 * 24 * 4 + 4 * 30 * 24 * 4, 12 * 30 * 24 * 4 + 8 * 30 * 24 * 4]
+        border1s = _split_starts(self, border2s, df_raw['date'])
         border1 = border1s[self.set_type]
         border2 = border2s[self.set_type]
 
@@ -272,8 +299,8 @@ class Dataset_Custom(Dataset):
         num_train = int(len(df_raw) * 0.7)
         num_test = int(len(df_raw) * 0.2)
         num_vali = len(df_raw) - num_train - num_test
-        border1s = [0, num_train - self.seq_len, len(df_raw) - num_test - self.seq_len]
         border2s = [num_train, num_train + num_vali, len(df_raw)]
+        border1s = _split_starts(self, border2s, df_raw['date'])
         border1 = border1s[self.set_type]
         border2 = border2s[self.set_type]
 
