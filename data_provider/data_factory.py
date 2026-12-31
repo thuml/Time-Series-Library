@@ -21,6 +21,9 @@ data_dict = {
 
 def data_provider(args, flag):
     Data = data_dict[args.data]
+    if (args.task_name == 'imputation' and getattr(args, 'imputation_split', 'legacy') == 'strict'
+            and Data not in (Dataset_ETT_hour, Dataset_ETT_minute, Dataset_Custom)):
+        raise ValueError("Strict imputation splits are available only for ETT and custom datasets.")
     timeenc = 0 if args.embed != 'timeF' else 1
 
     shuffle_flag = False if (flag == 'test' or flag == 'TEST') else True

@@ -196,6 +196,12 @@ python -u run.py --task_name anomaly_detection --is_training 1 --root_path ./dat
 python -u run.py --task_name classification --is_training 1 --root_path ./dataset/Heartbeat/ --model_id Heartbeat --model TimesNet --data UEA --e_layers 2 --d_layers 1 --factor 3 --d_model 64 --d_ff 128 --top_k 3 --train_epochs 1 --batch_size 16 --learning_rate 0.001 --num_workers 0
 ```
 
+#### 插补任务的数据划分
+
+默认的 `--imputation_split legacy` 模式会在验证集和测试集开头保留前一段的 `seq_len` 行历史数据。插补时，这些位置也可能被遮挡并参与评分。若要让每个窗口完全落在所属的数据段内，请在上面的插补命令中加入 `--imputation_split strict`，训练和测试时使用相同的设置。
+
+严格模式支持 ETTh1/2、ETTm1/2 和 `custom`，要求 `--pred_len 0`、时间戳严格递增，且每段至少有 `seq_len` 行。以 ETTh1 的 `--seq_len 96` 为例，验证集和测试集各自保留全部 2,880 个时间点，窗口数从 2,881 减至 2,785。严格模式下的模型权重和结果目录带有 `_strict` 后缀。预测任务仍保留历史数据。
+
 ### 训练与评测
 
 `./scripts/` 目录下提供了全部基准的实验脚本，可参考下列示例复现实验：
